@@ -52,7 +52,6 @@ android {
         
         externalNativeBuild {
             cmake {
-                targets.add("gadget_monitor_pause")
                 cppFlags("")
                 arguments += listOf("-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON")
             }
