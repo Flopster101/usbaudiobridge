@@ -253,6 +253,17 @@ object UsbGadgetManager {
         return runRootCommand("test -d $GADGET_ROOT/functions/ffs.adb", {})
     }
 
+    private const val SS_MON_FUNCTION = "ss_mon.etc"
+    private const val SS_MON_LINK = "f9"
+
+    /**
+     * Samsung kernels need ss_mon linked or the manager drops the
+     * gadget ~120s after connect as a failed enumeration.
+     */
+    private fun isSsMonFunctionAvailable(): Boolean {
+        return runRootCommand("test -d $GADGET_ROOT/functions/$SS_MON_FUNCTION || test -d $GADGET_ROOT/functions/ss_mon.mtp || mkdir -p $GADGET_ROOT/functions/$SS_MON_FUNCTION 2>/dev/null", {})
+    }
+
     /**
      * Restore USB config to system control.
      * This triggers the system (HAL or init.rc) to reconfigure USB.
@@ -606,6 +617,11 @@ object UsbGadgetManager {
 
         applySeLinuxPolicy(logCallback)
 
+        val ssMonAvailable = isSsMonFunctionAvailable()
+        if (ssMonAvailable) {
+            logCallback("[Gadget] Samsung ss_mon monitor available, will link it.")
+        }
+
         // Step 4: Setup configfs structure
         val configCommands = mutableListOf(
             // Clear existing function links
@@ -614,6 +630,7 @@ object UsbGadgetManager {
             // Remove old UAC functions if they exist
             "rmdir $GADGET_ROOT/functions/uac1.0 2>/dev/null || true",
             "rmdir $GADGET_ROOT/functions/uac2.0 2>/dev/null || true",
+            "rm -f $GADGET_ROOT/configs/b.1/$SS_MON_LINK || true",
 
             // Set Device Identity
             "echo \"$VENDOR_ID\" > $GADGET_ROOT/idVendor",
@@ -647,6 +664,10 @@ object UsbGadgetManager {
             "test -e $GADGET_ROOT/os_desc/b.1 || ln -sfn $GADGET_ROOT/configs/b.1 $GADGET_ROOT/os_desc/b.1"
         )
 
+        if (ssMonAvailable) {
+            configCommands.add("mkdir -p $GADGET_ROOT/functions/$SS_MON_FUNCTION 2>/dev/null || true")
+        }
+
         // Link functions
         if (adbAvailable) {
             configCommands.add("echo \"USB Audio + ADB\" > $GADGET_ROOT/configs/b.1/strings/0x409/configuration")
@@ -655,6 +676,9 @@ object UsbGadgetManager {
         } else {
             configCommands.add("echo \"USB Audio\" > $GADGET_ROOT/configs/b.1/strings/0x409/configuration")
             configCommands.add("ln -s $uacFunctionPath $GADGET_ROOT/configs/b.1/f1")
+        }
+        if (ssMonAvailable) {
+            configCommands.add("ln -s $GADGET_ROOT/functions/$SS_MON_FUNCTION $GADGET_ROOT/configs/b.1/$SS_MON_LINK 2>/dev/null || true")
         }
 
         if (!runRootCommands(configCommands, logCallback) ||
@@ -805,6 +829,7 @@ object UsbGadgetManager {
         runRootCommands(listOf(
             "rm -f $GADGET_ROOT/configs/b.1/f1 || true",
             "rm -f $GADGET_ROOT/configs/b.1/f2 || true",
+            "rm -f $GADGET_ROOT/configs/b.1/$SS_MON_LINK || true",
             "rmdir $GADGET_ROOT/functions/uac1.0 2>/dev/null || true",
             "rmdir $GADGET_ROOT/functions/uac2.0 2>/dev/null || true",
             "mkdir -p $GADGET_ROOT/os_desc",
