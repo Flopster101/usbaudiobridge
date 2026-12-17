@@ -341,6 +341,8 @@ class MainActivity : ComponentActivity() {
             activeDirectionsOption = settingsRepo.getActiveDirections(),
             micSourceOption = settingsRepo.getMicSource(),
             recordingFormat = settingsRepo.getRecordingFormat(),
+            outputGainDb = settingsRepo.getOutputGainDb(),
+            inputGainDb = settingsRepo.getInputGainDb(),
             recordingDirectory = AudioRecordingStore(this, settingsRepo).directoryLabel(),
             notificationEnabled = settingsRepo.getNotificationEnabled(),
             keepScreenOnOption = settingsRepo.getKeepScreenOn(),
@@ -660,6 +662,16 @@ class MainActivity : ComponentActivity() {
                                  uiState = uiState.copy(micSourceOption = it)
                                  settingsRepo.saveMicSource(it)
                             },
+                            onOutputGainChange = {
+                                uiState = uiState.copy(outputGainDb = it)
+                                settingsRepo.saveOutputGainDb(it)
+                                audioService?.setOutputGainDb(it)
+                            },
+                            onInputGainChange = {
+                                uiState = uiState.copy(inputGainDb = it)
+                                settingsRepo.saveInputGainDb(it)
+                                audioService?.setInputGainDb(it)
+                            },
                             onNotificationEnabledChange = {
                                 uiState = uiState.copy(notificationEnabled = it)
                                 settingsRepo.saveNotificationEnabled(it)
@@ -761,6 +773,8 @@ class MainActivity : ComponentActivity() {
                                     activeDirectionsOption = settingsRepo.getActiveDirections(),
                                     micSourceOption = settingsRepo.getMicSource(),
                                     recordingFormat = settingsRepo.getRecordingFormat(),
+                                    outputGainDb = settingsRepo.getOutputGainDb(),
+                                    inputGainDb = settingsRepo.getInputGainDb(),
                                     recordingDirectory = AudioRecordingStore(this, settingsRepo).directoryLabel(),
                                     notificationEnabled = settingsRepo.getNotificationEnabled(),
                                     showKernelNotice = false,

@@ -4,13 +4,19 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import java.util.Locale
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -30,6 +36,8 @@ fun SettingsScreen(
     onActiveDirectionsChange: (Int) -> Unit,
     onMicSourceChange: (Int) -> Unit,
     onRecordingFormatChange: (Int) -> Unit,
+    onOutputGainChange: (Float) -> Unit,
+    onInputGainChange: (Float) -> Unit,
     onChooseRecordingDirectory: () -> Unit,
     onUseDefaultRecordingDirectory: () -> Unit,
     onNotificationEnabledChange: (Boolean) -> Unit,
@@ -537,6 +545,38 @@ fun SettingsScreen(
         }
         item { Spacer(Modifier.height(20.dp)) }
 
+        // Gain
+        item {
+            SettingsSectionTitle("Gain")
+            Spacer(Modifier.height(8.dp))
+        }
+
+        item {
+            GroupedSettingsCard(position = SettingsGroupPosition.Top) {
+                GainControl(
+                    iconRes = R.drawable.ic_volume_up,
+                    title = "Output gain",
+                    valueDb = state.outputGainDb,
+                    enabled = (state.activeDirectionsOption and 1) != 0,
+                    onValueChange = onOutputGainChange
+                )
+            }
+        }
+        item { Spacer(Modifier.height(2.dp)) }
+
+        item {
+            GroupedSettingsCard(position = SettingsGroupPosition.Bottom) {
+                GainControl(
+                    iconRes = R.drawable.ic_mic,
+                    title = "Input gain",
+                    valueDb = state.inputGainDb,
+                    enabled = (state.activeDirectionsOption and 2) != 0,
+                    onValueChange = onInputGainChange
+                )
+            }
+        }
+        item { Spacer(Modifier.height(20.dp)) }
+
         // USB Settings
         item {
             SettingsSectionTitle("USB settings")
@@ -1020,6 +1060,130 @@ fun SettingsScreen(
                 Text("Reset to defaults")
             }
         }
+    }
+}
+
+@Composable
+private fun GainControl(
+    iconRes: Int,
+    title: String,
+    valueDb: Float,
+    enabled: Boolean,
+    onValueChange: (Float) -> Unit
+) {
+    val minDb = SettingsRepository.GAIN_MIN_DB
+    val maxDb = SettingsRepository.GAIN_MAX_DB
+    val stepDb = SettingsRepository.GAIN_STEP_DB
+    val clamped = valueDb.coerceIn(minDb, maxDb)
+    val atUnity = clamped == 0f
+    val contentAlpha = if (enabled) 1f else 0.38f
+
+    fun nudge(delta: Float) {
+        onValueChange((clamped + delta).coerceIn(minDb, maxDb))
+    }
+
+    Column(modifier = Modifier.padding(16.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha)
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = contentAlpha),
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(
+                onClick = { onValueChange(0f) },
+                enabled = enabled && !atUnity
+            ) {
+                Text(formatGainDb(clamped))
+            }
+            IconButton(
+                onClick = { onValueChange(0f) },
+                enabled = enabled && !atUnity
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.RestartAlt,
+                    contentDescription = "Reset $title to 0.0 dB"
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(
+                onClick = { nudge(-stepDb) },
+                enabled = enabled && clamped > minDb
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Remove,
+                    contentDescription = "Decrease $title by 0.5 dB"
+                )
+            }
+            Slider(
+                value = clamped,
+                onValueChange = { raw ->
+                    val snapped = (raw / stepDb).roundToInt() * stepDb
+                    onValueChange(snapped.coerceIn(minDb, maxDb))
+                },
+                enabled = enabled,
+                valueRange = minDb..maxDb,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(
+                onClick = { nudge(stepDb) },
+                enabled = enabled && clamped < maxDb
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = "Increase $title by 0.5 dB"
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 48.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = formatGainDb(minDb),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha)
+            )
+            TextButton(
+                onClick = { onValueChange(0f) },
+                enabled = enabled && !atUnity,
+                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+            ) {
+                Text("0 dB", style = MaterialTheme.typography.labelSmall)
+            }
+            Text(
+                text = formatGainDb(maxDb),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha)
+            )
+        }
+    }
+}
+
+private fun formatGainDb(db: Float): String {
+    val abs = kotlin.math.abs(db)
+    val body = String.format(Locale.US, "%.1f", abs)
+    return when {
+        db > 0f -> "+$body dB"
+        db < 0f -> "-$body dB"
+        else -> "0.0 dB"
     }
 }
 

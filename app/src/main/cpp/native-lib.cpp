@@ -59,6 +59,18 @@ Java_com_flopster101_usbaudiobridge_AudioService_setNativeSpeakerMute(
 }
 
 extern "C" JNIEXPORT void JNICALL
+Java_com_flopster101_usbaudiobridge_AudioService_setNativeOutputGainDb(
+    JNIEnv *env, jobject /* this */, jfloat db) {
+    outputGainDb = db;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_flopster101_usbaudiobridge_AudioService_setNativeInputGainDb(
+    JNIEnv *env, jobject /* this */, jfloat db) {
+    inputGainDb = db;
+}
+
+extern "C" JNIEXPORT void JNICALL
 Java_com_flopster101_usbaudiobridge_AudioService_setNativeMicMute(
     JNIEnv *env, jobject /* this */, jboolean muted) {
     isMicMuted = muted;

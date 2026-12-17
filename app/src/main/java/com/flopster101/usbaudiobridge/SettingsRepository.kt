@@ -6,6 +6,10 @@ class SettingsRepository(context: Context) {
     companion object {
         const val RECORDING_FORMAT_WAV = 0
         const val RECORDING_FORMAT_FLAC = 1
+
+        const val GAIN_MIN_DB = -24f
+        const val GAIN_MAX_DB = 24f
+        const val GAIN_STEP_DB = 0.5f
     }
 
     private val prefs = context.getSharedPreferences("UsbAudioSettings", Context.MODE_PRIVATE)
@@ -54,6 +58,12 @@ class SettingsRepository(context: Context) {
     // 0=Unspecified/Auto, 1=Generic, 5=Camcorder, 6=VoiceRec, 7=VoiceComm, 9=Unprocessed, 10=Performance
     fun saveMicSource(source: Int) = prefs.edit().putInt("mic_source", source).apply()
     fun getMicSource(): Int = prefs.getInt("mic_source", 6) // Default to Voice Recognition (6) for best results usually
+
+    fun saveOutputGainDb(db: Float) = prefs.edit().putFloat("output_gain_db", db.coerceIn(GAIN_MIN_DB, GAIN_MAX_DB)).apply()
+    fun getOutputGainDb(): Float = prefs.getFloat("output_gain_db", 0f).coerceIn(GAIN_MIN_DB, GAIN_MAX_DB)
+
+    fun saveInputGainDb(db: Float) = prefs.edit().putFloat("input_gain_db", db.coerceIn(GAIN_MIN_DB, GAIN_MAX_DB)).apply()
+    fun getInputGainDb(): Float = prefs.getFloat("input_gain_db", 0f).coerceIn(GAIN_MIN_DB, GAIN_MAX_DB)
 
     fun saveRecordingFormat(format: Int) = prefs.edit().putInt("recording_format", format).apply()
     fun getRecordingFormat(): Int = prefs.getInt("recording_format", RECORDING_FORMAT_WAV)

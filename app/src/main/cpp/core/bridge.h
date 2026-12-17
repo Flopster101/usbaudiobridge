@@ -11,6 +11,8 @@ extern std::atomic<bool> isRunning;
 extern std::atomic<bool> isFinished;  // Synchronization flag
 extern std::atomic<bool> isSpeakerMuted;
 extern std::atomic<bool> isMicMuted;
+extern std::atomic<float> outputGainDb; // 0.0 = unity
+extern std::atomic<float> inputGainDb;  // 0.0 = unity
 extern std::thread bridgeThread;
 
 // Main Bridge Task

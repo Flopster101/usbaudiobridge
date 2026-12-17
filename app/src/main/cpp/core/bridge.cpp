@@ -23,6 +23,24 @@ std::atomic<bool> isRunning{false};
 std::atomic<bool> isFinished{true};
 std::atomic<bool> isSpeakerMuted{false};
 std::atomic<bool> isMicMuted{false};
+std::atomic<float> outputGainDb{0.0f};
+std::atomic<float> inputGainDb{0.0f};
+
+// No-op at 0.0 dB: unity stays bit-exact.
+static void applyGainDb(uint8_t *data, size_t bytes, float gainDb) {
+  if (gainDb == 0.0f || bytes < 2)
+    return;
+  const float linear = std::pow(10.0f, gainDb / 20.0f);
+  if (linear == 1.0f)
+    return;
+  auto *samples = reinterpret_cast<int16_t *>(data);
+  const size_t count = bytes / 2;
+  for (size_t i = 0; i < count; ++i) {
+    const float scaled = static_cast<float>(samples[i]) * linear;
+    samples[i] = static_cast<int16_t>(std::clamp(scaled, -32768.0f, 32767.0f));
+  }
+}
+
 std::thread bridgeThread;
 std::atomic<bool> audioRecorderAvailable{false};
 std::mutex audioRecorderMutex;
@@ -277,6 +295,8 @@ void playbackLoop(unsigned int card, unsigned int device, int sampleRate,
     if (readBytes > 0) {
       if (isMicMuted) {
         std::memset(buffer.data(), 0, readBytes);
+      } else {
+        applyGainDb(buffer.data(), readBytes, inputGainDb.load(std::memory_order_relaxed));
       }
       int err = pcm_write(pcm, buffer.data(), readBytes);
       if (err) {
@@ -514,6 +534,8 @@ void bridgeTask(int card, int device, int bufferSizeFrames,
 
       if (isSpeakerMuted) {
         std::memset(p_buf.data(), 0, read_bytes);
+      } else {
+        applyGainDb(p_buf.data(), read_bytes, outputGainDb.load(std::memory_order_relaxed));
       }
 
       engine->write(p_buf.data(), read_bytes);

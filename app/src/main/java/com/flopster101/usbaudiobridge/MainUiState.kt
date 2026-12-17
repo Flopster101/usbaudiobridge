@@ -49,6 +49,8 @@ data class MainUiState(
     val recordingDirectory: String = "Music/UsbAudioBridge",
     val isRecordingActive: Boolean = false,
     val isRecordingPending: Boolean = false,
+    val outputGainDb: Float = 0f,
+    val inputGainDb: Float = 0f,
     val recordingFileName: String? = null,
     val recordingDuration: String = "0:00",
     val recordingError: String? = null,

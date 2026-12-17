@@ -169,10 +169,30 @@ class AudioService : Service() {
         }
     }
 
+    fun setOutputGainDb(db: Float) {
+        lastOutputGainDb = db.coerceIn(SettingsRepository.GAIN_MIN_DB, SettingsRepository.GAIN_MAX_DB)
+        try {
+            setNativeOutputGainDb(lastOutputGainDb)
+        } catch (e: Exception) {
+            Log.e(TAG, "Error setting output gain", e)
+        }
+    }
+
+    fun setInputGainDb(db: Float) {
+        lastInputGainDb = db.coerceIn(SettingsRepository.GAIN_MIN_DB, SettingsRepository.GAIN_MAX_DB)
+        try {
+            setNativeInputGainDb(lastInputGainDb)
+        } catch (e: Exception) {
+            Log.e(TAG, "Error setting input gain", e)
+        }
+    }
+
     external fun startAudioBridge(card: Int, device: Int, bufferSize: Int, periodSize: Int, engineType: Int, sampleRate: Int, activeDirections: Int, micSource: Int)
     external fun stopAudioBridge()
     external fun setNativeSpeakerMute(muted: Boolean)
     external fun setNativeMicMute(muted: Boolean)
+    external fun setNativeOutputGainDb(db: Float)
+    external fun setNativeInputGainDb(db: Float)
     external fun writeRecordingTest(data: ByteArray)
     external fun startAudioRecorder(fd: Int, format: Int, sampleRate: Int): Boolean
     external fun stopAudioRecorder(): Boolean
@@ -362,6 +382,8 @@ class AudioService : Service() {
     private var lastSampleRate = 48000
     private var lastActiveDirections = 1
     private var lastMicSource = 6
+    private var lastOutputGainDb: Float = 0f
+    private var lastInputGainDb: Float = 0f
 
     private val usbReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -734,6 +756,8 @@ class AudioService : Service() {
                 startForeground(1, createNotification("Active", true))
             }
 
+            setNativeOutputGainDb(lastOutputGainDb)
+            setNativeInputGainDb(lastInputGainDb)
             startAudioBridge(cardId, 0, bufferSize, periodSize, engineType, sampleRate, activeDirections, micSource)
 
             isBridgeRunning = true
