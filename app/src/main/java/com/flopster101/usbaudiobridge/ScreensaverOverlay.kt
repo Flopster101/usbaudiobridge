@@ -3,10 +3,8 @@ package com.flopster101.usbaudiobridge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.withFrameNanos
@@ -31,14 +29,13 @@ fun ScreensaverOverlay(
 ) {
     val context = LocalContext.current
 
-    var contentSize by remember { mutableStateOf<IntSize>(IntSize.Zero) }
+    var contentSize by remember { mutableStateOf(IntSize.Zero) }
     val dvdModeEnabled = state.screensaverDvdMode
     val contentPadding = if (dvdModeEnabled) 0.dp else 24.dp
-    val contentSpacing = if (dvdModeEnabled) 0.dp else 2.dp
+    val contentSpacing = if (dvdModeEnabled) 4.dp else 6.dp
 
     var isPositioned by remember(state.screensaverActive) { mutableStateOf(false) }
 
-    // Start centered (approximate, will be corrected when content size is known)
     var position by remember(state.screensaverActive) {
         val screenWidth = context.resources.displayMetrics.widthPixels.toFloat()
         val screenHeight = context.resources.displayMetrics.heightPixels.toFloat()
@@ -63,7 +60,7 @@ fun ScreensaverOverlay(
         }
     }
 
-    // Random repositioning (default mode)
+    // Random repositioning (jump mode)
     LaunchedEffect(state.screensaverRepositionInterval, state.screensaverDvdMode, contentSize) {
         if (state.screensaverDvdMode) return@LaunchedEffect
         while (true) {
@@ -83,7 +80,7 @@ fun ScreensaverOverlay(
         }
     }
 
-    // DVD mode: glide and bounce continuously, starting after overlay fade-in
+    // DVD bounce mode: glide and bounce continuously, starting after overlay fade-in
     LaunchedEffect(state.screensaverDvdMode, state.screensaverDvdSpeed, state.screensaverFpsLimit, contentSize, isPositioned, fadeInDurationMs) {
         if (!state.screensaverDvdMode) return@LaunchedEffect
         if (!isPositioned || contentSize == IntSize.Zero) return@LaunchedEffect
@@ -141,116 +138,73 @@ fun ScreensaverOverlay(
             .background(Color.Black)
             .clickable { onDismiss() }
     ) {
-        // Content positioned randomly
         Column(
             modifier = Modifier
-                .offset { if (isPositioned) IntOffset(position.first.toInt(), position.second.toInt()) else IntOffset(-9999, -9999) }
+                .offset {
+                    if (isPositioned) {
+                        IntOffset(position.first.toInt(), position.second.toInt())
+                    } else {
+                        IntOffset(-9999, -9999)
+                    }
+                }
                 .onSizeChanged { contentSize = it }
                 .padding(contentPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(contentSpacing)
         ) {
-            // Logo
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.size(72.dp)
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_usb),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .padding(18.dp)
-                        .fillMaxSize(),
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            }
+            // Matching M3 Expressive scalloped emblem
+            ExpressiveAppEmblem(
+                size = 64.dp,
+                iconSize = 28.dp
+            )
 
-            // Title
             Text(
-                "USB Audio Bridge",
-                style = MaterialTheme.typography.headlineMedium,
+                text = "USB Audio Bridge",
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
                 textAlign = TextAlign.Center
             )
 
-            // Gadget status
-            Row(
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    "Gadget: ",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = Color.White,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    state.getGadgetStatusLabel(),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = Color(state.getGadgetStatusColor()),
-                    textAlign = TextAlign.Center
-                )
-            }
+            // Compact single-line telemetry
+            val telemetry = buildList {
+                add(state.getGadgetStatusLabel())
+                add(state.serviceState)
+                if (state.sampleRate != "--") add(state.sampleRate)
+            }.joinToString(" · ")
 
-            // State
-            Row(
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    "State: ",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = Color.White,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    state.serviceState,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = Color(state.serviceStateColor),
-                    textAlign = TextAlign.Center
-                )
-            }
-
-            // Sample rate
             Text(
-                "Sample rate: ${state.sampleRate}",
-                style = MaterialTheme.typography.titleSmall,
-                color = Color.White,
+                text = telemetry,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
                 textAlign = TextAlign.Center
             )
 
-                // Bridge icons (centered, show only active bridges)
-                Row(
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(top = 2.dp)
-                ) {
-                    val isSpeaker = (state.runningDirections and 1) != 0
-                    val isMic = (state.runningDirections and 2) != 0
-                    if (isSpeaker) {
-                        Icon(
-                            painter = painterResource(if (state.speakerMuted) R.drawable.ic_volume_off else R.drawable.ic_volume_up),
-                            contentDescription = if (state.speakerMuted) "Unmute Speaker" else "Mute Speaker",
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    if (isSpeaker && isMic) {
-                        Spacer(Modifier.width(4.dp))
-                    }
-                    if (isMic) {
-                        Icon(
-                            painter = painterResource(if (state.micMuted) R.drawable.ic_mic_off else R.drawable.ic_mic),
-                            contentDescription = if (state.micMuted) "Unmute Microphone" else "Mute Microphone",
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+            // Active bridge & playback route icons
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(top = 2.dp)
+            ) {
+                val isSpeaker = (state.runningDirections and 1) != 0
+                val isMic = (state.runningDirections and 2) != 0
+                if (isSpeaker) {
+                    Icon(
+                        painter = painterResource(if (state.speakerMuted) R.drawable.ic_volume_off else R.drawable.ic_volume_up),
+                        contentDescription = if (state.speakerMuted) "Speaker muted" else "Speaker active",
+                        tint = Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
-
-                // Playback device icon (centered, below bridge icons, no text)
+                if (isMic) {
+                    Icon(
+                        painter = painterResource(if (state.micMuted) R.drawable.ic_mic_off else R.drawable.ic_mic),
+                        contentDescription = if (state.micMuted) "Microphone muted" else "Microphone active",
+                        tint = Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
                 val playbackIconRes = when (state.playbackDeviceType) {
                     PlaybackDeviceType.BLUETOOTH -> R.drawable.ic_playback_bluetooth
                     PlaybackDeviceType.HEADPHONES -> R.drawable.ic_playback_headphones
@@ -258,19 +212,14 @@ fun ScreensaverOverlay(
                     else -> null
                 }
                 if (playbackIconRes != null) {
-                    Row(
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(top = 2.dp)
-                    ) {
-                        Icon(
-                            painter = painterResource(playbackIconRes),
-                            contentDescription = state.playbackDeviceType.name,
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+                    Icon(
+                        painter = painterResource(playbackIconRes),
+                        contentDescription = state.playbackDeviceType.name,
+                        tint = Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
+            }
         }
     }
 }
